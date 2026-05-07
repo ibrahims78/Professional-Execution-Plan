@@ -14,6 +14,8 @@ export interface FormField {
   options     : string[];
   validation  : string[];
   step        : number;
+  isAuto      ?: boolean;  // حقل تلقائي يُضاف بواسطة n8n
+  autoPosition?: 'prefix' | 'suffix'; // prefix = أول الأعمدة، suffix = آخرها
 }
 
 export interface WizardStep {

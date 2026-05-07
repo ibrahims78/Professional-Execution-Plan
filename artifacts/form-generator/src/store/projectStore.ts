@@ -32,26 +32,117 @@ const DEFAULT_N8N_CONFIG: N8nConfig = {
   extraChannels   : [],
 };
 
+/** الحقول التلقائية التي يضيفها n8n — قابلة للتعديل من المستخدم */
+export const DEFAULT_AUTO_FIELDS: FormField[] = [
+  {
+    id          : 'auto-request-number',
+    arabicName  : 'رقم الطلب',
+    jsKey       : 'requestNumber',
+    excelCol    : 'A',
+    type        : 'text',
+    placeholder : '',
+    required    : false,
+    hidden      : true,
+    options     : [],
+    validation  : [],
+    step        : 0,
+    isAuto      : true,
+    autoPosition: 'prefix',
+  },
+  {
+    id          : 'auto-submission-date',
+    arabicName  : 'تاريخ الإرسال',
+    jsKey       : 'submissionDate',
+    excelCol    : 'B',
+    type        : 'date',
+    placeholder : '',
+    required    : false,
+    hidden      : true,
+    options     : [],
+    validation  : [],
+    step        : 0,
+    isAuto      : true,
+    autoPosition: 'prefix',
+  },
+  {
+    id          : 'auto-submission-time',
+    arabicName  : 'وقت الإرسال',
+    jsKey       : 'submissionTime',
+    excelCol    : 'C',
+    type        : 'text',
+    placeholder : '',
+    required    : false,
+    hidden      : true,
+    options     : [],
+    validation  : [],
+    step        : 0,
+    isAuto      : true,
+    autoPosition: 'prefix',
+  },
+  {
+    id          : 'auto-status',
+    arabicName  : 'الحالة',
+    jsKey       : 'status',
+    excelCol    : 'آخر عمود',
+    type        : 'select',
+    placeholder : '',
+    required    : false,
+    hidden      : true,
+    options     : ['جديد', 'قيد المعالجة', 'مكتمل', 'مرفوض'],
+    validation  : [],
+    step        : 0,
+    isAuto      : true,
+    autoPosition: 'suffix',
+  },
+  {
+    id          : 'auto-admin-notes',
+    arabicName  : 'ملاحظات المسؤول',
+    jsKey       : 'adminNotes',
+    excelCol    : 'آخر عمود + 1',
+    type        : 'textarea',
+    placeholder : '',
+    required    : false,
+    hidden      : true,
+    options     : [],
+    validation  : [],
+    step        : 0,
+    isAuto      : true,
+    autoPosition: 'suffix',
+  },
+];
+
+function mergeAutoFields(existingFields: FormField[]): FormField[] {
+  // إذا كانت الحقول التلقائية موجودة مسبقاً (من localStorage)، نحتفظ بها
+  const hasAuto = existingFields.some(f => f.isAuto);
+  if (hasAuto) return existingFields;
+  return [...DEFAULT_AUTO_FIELDS, ...existingFields];
+}
+
 export const useProjectStore = create<ProjectStore>()(
   persist(
     (set) => ({
       config  : null,
       isDirty : false,
 
-      initProject: (partial = {}) => set({
-        config: {
-          orgName    : '',
-          accentColor: '#1565C0',
-          logoEmoji  : '🏢',
-          fields     : [],
-          steps      : [],
-          n8n        : { ...DEFAULT_N8N_CONFIG },
-          createdAt  : new Date().toISOString(),
-          version    : '1.0.0',
-          ...partial,
-        },
-        isDirty: false,
-      }),
+      initProject: (partial = {}) => {
+        const userFields = partial.fields || [];
+        const fields = mergeAutoFields(userFields);
+        const { fields: _removed, ...rest } = partial;
+        set({
+          config: {
+            orgName    : '',
+            accentColor: '#1565C0',
+            logoEmoji  : '🏢',
+            steps      : [],
+            n8n        : { ...DEFAULT_N8N_CONFIG },
+            createdAt  : new Date().toISOString(),
+            version    : '1.0.0',
+            ...rest,
+            fields,
+          },
+          isDirty: false,
+        });
+      },
 
       updateConfig: (updates) => set((state) => ({
         config : state.config ? { ...state.config, ...updates } : null,
@@ -131,6 +222,6 @@ export const useProjectStore = create<ProjectStore>()(
         }
       },
     }),
-    { name: 'form-gen-n8n-project', version: 1 }
+    { name: 'form-gen-n8n-project', version: 2 }
   )
 );
