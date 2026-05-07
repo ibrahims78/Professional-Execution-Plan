@@ -11,6 +11,7 @@ import { sanitizeForJson }    from '../sanitizers';
 
 function buildConnections(
   nodes        : N8nNode[],
+  extraNodes   : N8nNode[],
   hasUserEmail : boolean,
 ): N8nWorkflow['connections'] {
   const conn: N8nWorkflow['connections'] = {};
@@ -28,8 +29,16 @@ function buildConnections(
     main: [[{ node: find('Admin Notification'), type: 'main', index: 0 }]],
   };
 
+  /* Admin Notification fans out to:
+     1. IF node (core flow)
+     2. All extra channel nodes (parallel notifications) */
+  const adminTargets: Array<{ node: string; type: string; index: number }> = [
+    { node: find('Has User Email?'), type: 'main', index: 0 },
+    ...extraNodes.map(n => ({ node: n.name, type: 'main', index: 0 })),
+  ];
+
   conn[find('Admin Notification')] = {
-    main: [[{ node: find('Has User Email?'), type: 'main', index: 0 }]],
+    main: [adminTargets],
   };
 
   if (hasUserEmail) {
@@ -77,12 +86,12 @@ export function generateN8nWorkflow(config: ProjectConfig): N8nWorkflow {
     respondNode,
   ];
 
-  const extraNodes: N8nNode[] = n8n.extraChannels.map(ch =>
-    buildExtraChannel(ch, orgName)
+  const extraNodes: N8nNode[] = n8n.extraChannels.map((ch, i) =>
+    buildExtraChannel(ch, orgName, i)
   );
 
   const allNodes = [...coreNodes, ...extraNodes];
-  const connections = buildConnections(allNodes, n8n.enableUserEmail && hasEmail);
+  const connections = buildConnections(allNodes, extraNodes, n8n.enableUserEmail && hasEmail);
 
   return {
     name: `نماذج طلبات — ${sanitizeForJson(orgName)}`,

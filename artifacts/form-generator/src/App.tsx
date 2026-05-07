@@ -6,8 +6,8 @@ import { WelcomeScreen } from './features/importer/WelcomeScreen';
 import { ImporterScreen } from './features/importer/ImporterScreen';
 import { EditorScreen } from './features/editor/EditorScreen';
 import { N8nSettingsScreen } from './features/editor/N8nSettingsScreen';
+import { WorkflowEditorScreen } from './features/workflow/WorkflowEditorScreen';
 import { PreviewScreen } from './features/preview/PreviewScreen';
-import { ExporterScreen } from './features/exporter/ExporterScreen';
 
 export default function App() {
   const currentStep = useUiStore(s => s.currentStep);
@@ -20,7 +20,8 @@ export default function App() {
       case 1: return <ImporterScreen />;
       case 2: return <EditorScreen />;
       case 3: return <N8nSettingsScreen />;
-      case 4: return <PreviewScreen />;
+      case 4: return <WorkflowEditorScreen />;
+      case 5: return <PreviewScreen />;
       default: return <WelcomeScreen />;
     }
   }
@@ -28,7 +29,7 @@ export default function App() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: '#F4F6FB',
+      background: '#F1F5F9',
       fontFamily: "'Cairo', 'Segoe UI', Tahoma, sans-serif",
       direction: 'rtl',
     }}>

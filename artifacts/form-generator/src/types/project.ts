@@ -16,15 +16,15 @@ export interface FormField {
   excelCol    : string;
   type        : FieldType;
   placeholder : string;
-  description : string;        // نص مساعد يظهر تحت الحقل
+  description : string;
   required    : boolean;
   hidden      : boolean;
   options     : string[];
   validation  : string[];
   step        : number;
-  minValue   ?: string;        // للأرقام والتواريخ والوقت
+  minValue   ?: string;
   maxValue   ?: string;
-  maxRating  ?: number;        // لحقل التقييم (افتراضي 5)
+  maxRating  ?: number;
   isAuto     ?: boolean;
   autoPosition?: 'prefix' | 'suffix';
 }
@@ -36,11 +36,21 @@ export interface WizardStep {
   isReview?: boolean;
 }
 
+export type ExtraChannelType =
+  | 'slack'
+  | 'telegram'
+  | 'webhook'
+  | 'discord'
+  | 'teams'
+  | 'sms'
+  | 'whatsapp';
+
 export interface ExtraChannel {
-  type       : 'slack' | 'telegram' | 'webhook';
-  label      : string;
-  credential : string;
-  config     : Record<string, string>;
+  type            : ExtraChannelType;
+  label           : string;
+  credential      : string;
+  config          : Record<string, string>;
+  messageTemplate?: string;
 }
 
 export interface N8nConfig {

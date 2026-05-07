@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type AppStep = 0 | 1 | 2 | 3 | 4;
+export type AppStep = 0 | 1 | 2 | 3 | 4 | 5;
 
 interface UiStore {
   currentStep    : AppStep;
@@ -26,7 +26,7 @@ export const useUiStore = create<UiStore>((set) => ({
   showJsonModal  : false,
 
   setStep : (step) => set({ currentStep: step }),
-  nextStep: () => set((s) => ({ currentStep: Math.min(4, s.currentStep + 1) as AppStep })),
+  nextStep: () => set((s) => ({ currentStep: Math.min(5, s.currentStep + 1) as AppStep })),
   prevStep: () => set((s) => ({ currentStep: Math.max(0, s.currentStep - 1) as AppStep })),
 
   setEditingField : (id) => set({ editingFieldId: id }),

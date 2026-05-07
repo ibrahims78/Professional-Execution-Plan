@@ -6,13 +6,19 @@ import { TEMPLATES } from '../../constants/templates';
 import { v4 as uuid } from 'uuid';
 import type { WizardStep } from '../../types/project';
 
+const FIELD_TYPE_LABELS: Record<string, string> = {
+  text: '📝 نص', tel: '📱 هاتف', email: '📧 بريد',
+  number: '🔢 رقم', date: '📅 تاريخ', textarea: '📄 نص طويل',
+  select: '📋 قائمة', radio: '🔘 اختيار', multiselect: '☑️ متعدد', rating: '⭐ تقييم',
+};
+
 export function ImporterScreen() {
   const [result,   setResult]   = useState<ExcelReadResult | null>(null);
   const [error,    setError]    = useState<string | null>(null);
   const [loading,  setLoading]  = useState(false);
   const [dragging, setDragging] = useState(false);
 
-  const fileInput  = useRef<HTMLInputElement>(null);
+  const fileInput   = useRef<HTMLInputElement>(null);
   const initProject = useProjectStore(s => s.initProject);
   const nextStep    = useUiStore(s => s.nextStep);
 
@@ -21,47 +27,34 @@ export function ImporterScreen() {
       setError('يرجى اختيار ملف Excel صالح (.xlsx أو .xls أو .csv)');
       return;
     }
-    setLoading(true);
-    setError(null);
+    setLoading(true); setError(null); setResult(null);
     try {
       const res = await readExcelFile(file);
       setResult(res);
     } catch (err) {
-      setError(String(err instanceof Error ? err.message : 'خطأ في قراءة الملف'));
+      setError(err instanceof Error ? err.message : 'خطأ في قراءة الملف');
     } finally {
       setLoading(false);
     }
   }, []);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
+    e.preventDefault(); setDragging(false);
     const file = e.dataTransfer.files[0];
     if (file) processFile(file);
   }, [processFile]);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) processFile(file);
-  };
 
   function confirmImport() {
     if (!result) return;
     const steps: WizardStep[] = [{ id: uuid(), title: 'بيانات الطلب', fields: result.fields }];
     initProject({
-      fields: result.fields,
-      steps,
+      fields: result.fields, steps,
       n8n: {
-        webhookPath     : 'form-requests',
-        spreadsheetId   : '',
-        sheetName       : result.suggestedSheetName,
-        adminEmail      : '',
-        gmailCredential : 'Gmail Account',
-        sheetsCredential: 'Google Sheets Account',
-        timezone        : 'Asia/Damascus',
-        emailTemplate   : 'corporate',
-        enableUserEmail : true,
-        extraChannels   : [],
+        webhookPath: 'form-requests', spreadsheetId: '',
+        sheetName: result.suggestedSheetName, adminEmail: '',
+        gmailCredential: 'Gmail Account', sheetsCredential: 'Google Sheets Account',
+        timezone: 'Asia/Damascus', emailTemplate: 'corporate',
+        enableUserEmail: true, extraChannels: [],
       },
     });
     nextStep();
@@ -85,204 +78,168 @@ export function ImporterScreen() {
   }
 
   return (
-    <div style={{ maxWidth: 720, margin: '0 auto', padding: '32px 24px' }}>
-      <h2 style={{ fontSize: 20, fontWeight: 800, color: '#1A1A2E', marginBottom: 24 }}>
-        📂 استيراد البيانات
-      </h2>
+    <div style={{ maxWidth: 760, margin: '0 auto', padding: '36px 24px' }}>
+      <div style={{ marginBottom: 28 }}>
+        <h2 style={{ fontSize: 22, fontWeight: 800, color: '#0F172A' }}>📂 استيراد البيانات</h2>
+        <p style={{ color: '#94A3B8', fontSize: 14, marginTop: 4 }}>
+          ارفع ملف Excel واستخرج الحقول تلقائياً، أو ابدأ من قالب جاهز
+        </p>
+      </div>
 
-      {/* منطقة رفع الملف */}
+      {/* Drop zone */}
       <div
         onDragOver={e => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         onClick={() => fileInput.current?.click()}
         style={{
-          border: `2px dashed ${dragging ? '#1565C0' : '#DDE3EF'}`,
+          border: `2px dashed ${dragging ? '#2563EB' : '#CBD5E1'}`,
           borderRadius: 14,
-          padding: '48px 24px',
+          padding: '56px 24px',
           textAlign: 'center',
-          background: dragging ? '#E3F2FD' : '#F4F6FB',
+          background: dragging ? '#EFF6FF' : '#fff',
           cursor: 'pointer',
           transition: 'all .2s',
           marginBottom: 24,
+          boxShadow: dragging ? '0 0 0 4px rgba(37,99,235,.12)' : 'none',
         }}
       >
-        <div style={{ fontSize: 48, marginBottom: 12 }}>
-          {loading ? '⏳' : '📁'}
+        <div style={{ fontSize: 52, marginBottom: 14 }}>
+          {loading ? '⏳' : dragging ? '📂' : '📁'}
         </div>
-        <p style={{ fontWeight: 700, color: '#1A1A2E', fontSize: 16, marginBottom: 8 }}>
-          {loading ? 'جارٍ قراءة الملف...' : 'اسحب ملف Excel هنا وأفلته'}
+        <p style={{ fontWeight: 700, color: '#0F172A', fontSize: 16, marginBottom: 6 }}>
+          {loading ? 'جارٍ قراءة الملف...' : dragging ? 'أفلت الملف هنا' : 'اسحب ملف Excel هنا أو انقر للاختيار'}
         </p>
         {!loading && (
-          <>
-            <p style={{ color: '#8888AA', fontSize: 14, marginBottom: 16 }}>أو</p>
-            <div style={{
-              display: 'inline-block',
-              background: '#1565C0', color: '#fff',
-              borderRadius: 8, padding: '10px 24px',
-              fontWeight: 700, fontSize: 14,
-            }}>
-              اختر الملف من جهازك
-            </div>
-            <p style={{ color: '#8888AA', fontSize: 12, marginTop: 12 }}>
-              يدعم: .xlsx .xls .csv
-            </p>
-          </>
+          <p style={{ color: '#94A3B8', fontSize: 13 }}>
+            يدعم: .xlsx .xls .csv — يُستخرَج الصف الأول كأسماء حقول
+          </p>
+        )}
+        {!loading && (
+          <div style={{
+            display: 'inline-block', marginTop: 16,
+            background: 'linear-gradient(135deg, #2563EB, #1D4ED8)',
+            color: '#fff', borderRadius: 8, padding: '10px 24px',
+            fontWeight: 700, fontSize: 14,
+            boxShadow: '0 4px 12px rgba(37,99,235,.3)',
+          }}>
+            اختر الملف
+          </div>
         )}
         <input
-          ref={fileInput}
-          type="file"
-          accept=".xlsx,.xls,.csv"
+          ref={fileInput} type="file" accept=".xlsx,.xls,.csv"
           style={{ display: 'none' }}
-          onChange={handleFileChange}
+          onChange={e => { const f = e.target.files?.[0]; if (f) processFile(f); }}
         />
       </div>
 
-      {/* رسالة خطأ */}
+      {/* Error */}
       {error && (
         <div style={{
-          background: '#FFEBEE', border: '1px solid #FFCDD2',
-          borderRadius: 10, padding: '14px 16px',
-          color: '#C62828', marginBottom: 20,
-          display: 'flex', gap: 8,
+          background: '#FEF2F2', border: '1px solid #FECACA',
+          borderRadius: 10, padding: '14px 18px',
+          color: '#DC2626', marginBottom: 20,
+          display: 'flex', gap: 10, alignItems: 'flex-start',
         }}>
-          <span>⛔</span> {error}
+          <span style={{ flexShrink: 0, marginTop: 1 }}>⛔</span>
+          <span>{error}</span>
         </div>
       )}
 
-      {/* نتائج القراءة */}
+      {/* Results */}
       {result && (
-        <div style={{
-          background: '#fff',
-          border: '1px solid #DDE3EF',
-          borderRadius: 14,
-          overflow: 'hidden',
-          marginBottom: 24,
-          boxShadow: '0 4px 16px rgba(21,101,192,.08)',
-        }}>
+        <div className="card" style={{ overflow: 'hidden', marginBottom: 24 }}>
           <div style={{
-            background: '#E8F5E9', padding: '14px 20px',
+            background: '#ECFDF5', padding: '14px 20px',
+            borderBottom: '1px solid #A7F3D0',
             display: 'flex', alignItems: 'center', gap: 10,
-            borderBottom: '1px solid #C8E6C9',
           }}>
-            <span style={{ fontSize: 20 }}>✅</span>
+            <span style={{ fontSize: 18 }}>✅</span>
             <div>
-              <strong style={{ color: '#2E7D32' }}>تم قراءة الملف بنجاح</strong>
-              <span style={{ color: '#555577', fontSize: 13, marginRight: 8 }}>
-                الجدول: "{result.sheetName}" | {result.fields.length} حقل مُكتشَف
+              <strong style={{ color: '#059669', fontSize: 14 }}>تم قراءة الملف بنجاح</strong>
+              <span style={{ color: '#64748B', fontSize: 13, marginRight: 10 }}>
+                "{result.sheetName}" — {result.fields.length} حقل مُكتشَف
               </span>
             </div>
           </div>
 
           <div style={{ padding: '16px 20px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-              <thead>
-                <tr style={{ background: '#F4F6FB' }}>
-                  <th style={{ padding: '8px 12px', textAlign: 'right', border: '1px solid #DDE3EF', fontWeight: 700 }}>اسم الحقل</th>
-                  <th style={{ padding: '8px 12px', textAlign: 'right', border: '1px solid #DDE3EF', fontWeight: 700 }}>النوع المُكتشَف</th>
-                  <th style={{ padding: '8px 12px', textAlign: 'right', border: '1px solid #DDE3EF', fontWeight: 700 }}>عمود Sheets</th>
-                  <th style={{ padding: '8px 12px', textAlign: 'right', border: '1px solid #DDE3EF', fontWeight: 700 }}>الزامي</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.fields.map((f, i) => (
-                  <tr key={f.id} style={{ background: i % 2 === 0 ? '#fff' : '#FAFBFD' }}>
-                    <td style={{ padding: '8px 12px', border: '1px solid #DDE3EF', fontWeight: 600 }}>{f.arabicName}</td>
-                    <td style={{ padding: '8px 12px', border: '1px solid #DDE3EF', color: '#555577' }}>
-                      {f.type === 'text' ? '📝 نص' : f.type === 'tel' ? '📱 هاتف' :
-                       f.type === 'email' ? '📧 بريد' : f.type === 'textarea' ? '📄 طويل' :
-                       f.type === 'select' ? '📋 قائمة' : f.type === 'number' ? '🔢 رقم' :
-                       f.type === 'date' ? '📅 تاريخ' : f.type}
-                    </td>
-                    <td style={{ padding: '8px 12px', border: '1px solid #DDE3EF', color: '#1565C0', fontWeight: 700, textAlign: 'center' }}>
-                      {String.fromCharCode(68 + i)}
-                    </td>
-                    <td style={{ padding: '8px 12px', border: '1px solid #DDE3EF', textAlign: 'center' }}>
-                      {f.required ? '✅' : '—'}
-                    </td>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC' }}>
+                    {['الحقل', 'النوع', 'عمود Sheets', 'إلزامي'].map(h => (
+                      <th key={h} style={{ padding: '9px 14px', textAlign: 'right', border: '1px solid #E2E8F0', fontWeight: 700, color: '#475569', fontSize: 12 }}>
+                        {h}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {/* ملاحظات n8n */}
-            <div style={{
-              marginTop: 16, padding: '12px 16px',
-              background: '#FFF0EE', borderRadius: 8,
-              fontSize: 13, color: '#555577',
-              border: '1px solid #FFCDC9',
-            }}>
-              <strong style={{ color: '#FF6D5A' }}>ℹ️ ملاحظة:</strong>
-              {' '}أعمدة A، B، C محجوزة لرقم الطلب والتاريخ والوقت — تُضاف تلقائياً بواسطة n8n Workflow.
-              بيانات المستخدم تبدأ من العمود D.
+                </thead>
+                <tbody>
+                  {result.fields.map((f, i) => (
+                    <tr key={f.id} style={{ background: i % 2 === 0 ? '#fff' : '#FAFBFD' }}>
+                      <td style={{ padding: '9px 14px', border: '1px solid #E2E8F0', fontWeight: 600, color: '#0F172A' }}>{f.arabicName}</td>
+                      <td style={{ padding: '9px 14px', border: '1px solid #E2E8F0', color: '#64748B' }}>
+                        {FIELD_TYPE_LABELS[f.type] || f.type}
+                      </td>
+                      <td style={{ padding: '9px 14px', border: '1px solid #E2E8F0', color: '#2563EB', fontWeight: 700, textAlign: 'center', fontFamily: 'monospace' }}>
+                        {String.fromCharCode(68 + i)}
+                      </td>
+                      <td style={{ padding: '9px 14px', border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                        {f.required ? <span style={{ color: '#059669', fontWeight: 700 }}>✓</span> : <span style={{ color: '#CBD5E1' }}>—</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
-            {result.warnings.length > 0 && (
-              <div style={{ marginTop: 12 }}>
-                {result.warnings.map((w, i) => (
-                  <div key={i} style={{
-                    padding: '6px 12px',
-                    background: '#FFF3E0',
-                    borderRadius: 6,
-                    fontSize: 13,
-                    color: '#E65100',
-                    marginBottom: 4,
-                  }}>
-                    ⚠️ {w}
-                  </div>
-                ))}
-              </div>
-            )}
+            <div style={{
+              marginTop: 14, padding: '11px 14px',
+              background: '#FFF4F2', borderRadius: 8,
+              fontSize: 12, color: '#475569',
+              border: '1px solid #FECACA',
+            }}>
+              <strong style={{ color: '#FF6D5A' }}>ℹ️</strong>
+              {' '}أعمدة A، B، C محجوزة لـ n8n (رقم الطلب، التاريخ، الوقت). بيانات المستخدم تبدأ من D.
+            </div>
 
-            <button
-              onClick={confirmImport}
-              style={{
-                marginTop: 20,
-                background: '#1565C0', color: '#fff',
-                border: 'none', borderRadius: 8,
-                padding: '12px 28px',
-                fontFamily: 'inherit', fontSize: 15,
-                fontWeight: 700, cursor: 'pointer',
-                width: '100%',
-                transition: 'all .2s',
-              }}
-            >
+            {result.warnings.map((w, i) => (
+              <div key={i} style={{ marginTop: 8, padding: '8px 12px', background: '#FFFBEB', borderRadius: 6, fontSize: 12, color: '#D97706', border: '1px solid #FDE68A' }}>
+                ⚠️ {w}
+              </div>
+            ))}
+
+            <button onClick={confirmImport} className="btn-primary" style={{ marginTop: 16, width: '100%', fontSize: 15, padding: '13px' }}>
               تعديل الحقول ←
             </button>
           </div>
         </div>
       )}
 
-      {/* قوالب جاهزة */}
-      <div style={{
-        background: '#fff',
-        borderRadius: 14,
-        padding: '20px',
-        boxShadow: '0 2px 12px rgba(0,0,0,.06)',
-        marginBottom: 16,
-      }}>
-        <h3 style={{ fontSize: 15, fontWeight: 700, color: '#1A1A2E', marginBottom: 14 }}>
+      {/* Templates */}
+      <div className="card" style={{ padding: '20px', marginBottom: 16 }}>
+        <h3 style={{ fontSize: 14, fontWeight: 700, color: '#0F172A', marginBottom: 14 }}>
           أو ابدأ من قالب جاهز:
         </h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           {TEMPLATES.map(t => (
             <button
-              key={t.id}
-              onClick={() => startWithTemplate(t.id)}
+              key={t.id} onClick={() => startWithTemplate(t.id)}
               style={{
-                background: '#F4F6FB', border: '2px solid #DDE3EF',
+                background: '#F8FAFC', border: '1.5px solid #E2E8F0',
                 borderRadius: 8, padding: '10px 18px',
                 cursor: 'pointer', fontFamily: 'inherit',
-                fontSize: 14, fontWeight: 600,
-                color: '#1A1A2E', transition: 'all .2s',
+                fontSize: 13, fontWeight: 600, color: '#0F172A',
+                transition: 'all .2s',
               }}
               onMouseEnter={e => {
-                (e.currentTarget as HTMLButtonElement).style.borderColor = '#1565C0';
-                (e.currentTarget as HTMLButtonElement).style.background = '#E3F2FD';
+                const b = e.currentTarget as HTMLButtonElement;
+                b.style.borderColor = '#2563EB'; b.style.background = '#EFF6FF'; b.style.color = '#2563EB';
               }}
               onMouseLeave={e => {
-                (e.currentTarget as HTMLButtonElement).style.borderColor = '#DDE3EF';
-                (e.currentTarget as HTMLButtonElement).style.background = '#F4F6FB';
+                const b = e.currentTarget as HTMLButtonElement;
+                b.style.borderColor = '#E2E8F0'; b.style.background = '#F8FAFC'; b.style.color = '#0F172A';
               }}
             >
               {t.icon} {t.name}
@@ -291,11 +248,13 @@ export function ImporterScreen() {
           <button
             onClick={startBlank}
             style={{
-              background: 'transparent', border: '2px dashed #DDE3EF',
+              background: 'transparent', border: '2px dashed #CBD5E1',
               borderRadius: 8, padding: '10px 18px',
               cursor: 'pointer', fontFamily: 'inherit',
-              fontSize: 14, color: '#8888AA', transition: 'all .2s',
+              fontSize: 13, color: '#94A3B8', transition: 'all .2s',
             }}
+            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = '#2563EB'; (e.currentTarget as HTMLButtonElement).style.color = '#2563EB'; }}
+            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = '#CBD5E1'; (e.currentTarget as HTMLButtonElement).style.color = '#94A3B8'; }}
           >
             ✏️ ابدأ من صفر
           </button>
