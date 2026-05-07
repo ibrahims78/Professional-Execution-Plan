@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "vd2sMD9mmcqzJ2SVNUPpm"
+uri = "file://attached_assets/تقرير-تقييم-وتطوير-مولد-النماذج.md"
+type = "text"
+title = "تقرير تقييم وخارطة تطوير مولّد النماذج"
