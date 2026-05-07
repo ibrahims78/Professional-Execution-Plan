@@ -1,32 +1,30 @@
 import { useState } from 'react';
+import { v4 as uuid } from 'uuid';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useProjectStore } from '../../store/projectStore';
-import { FIELD_TYPE_LABELS, FIELD_TYPE_ICONS, ALL_FIELD_TYPES } from '../../constants/fieldTypes';
+import { FIELD_TYPE_LABELS, FIELD_TYPE_ICONS, ALL_FIELD_TYPES, TYPES_WITH_OPTIONS, TYPES_WITH_RANGE } from '../../constants/fieldTypes';
 import type { FormField } from '../../types/project';
 
 interface Props {
   field    : FormField;
-  readOnly?: boolean;   // للحقول التي لا تُحذف (التلقائية)
+  readOnly?: boolean;
 }
 
 export function FieldCard({ field, readOnly }: Props) {
   const [editing,     setEditing]     = useState(false);
   const [draft,       setDraft]       = useState<FormField>(field);
-  // نخزّن نص الخيارات كـ string خام حتى لا تُحذف أسطر الـ Enter
   const [optionsText, setOptionsText] = useState(field.options.join('\n'));
 
   const updateField = useProjectStore(s => s.updateField);
   const removeField = useProjectStore(s => s.removeField);
+  const addField    = useProjectStore(s => s.addField);
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: field.id });
 
-  const dragStyle = {
-    transform : CSS.Transform.toString(transform),
-    transition,
-    opacity   : isDragging ? 0.5 : 1,
-  };
+  const isAuto    = !!field.isAuto;
+  const accentHex = isAuto ? '#FF6D5A' : '#1565C0';
 
   function openEdit() {
     setDraft(field);
@@ -35,10 +33,9 @@ export function FieldCard({ field, readOnly }: Props) {
   }
 
   function saveEdit() {
-    const finalOptions = optionsText
-      .split('\n')
-      .map(s => s.trim())
-      .filter(Boolean);
+    const finalOptions = TYPES_WITH_OPTIONS.includes(draft.type)
+      ? optionsText.split('\n').map(s => s.trim()).filter(Boolean)
+      : [];
     updateField(field.id, { ...draft, options: finalOptions });
     setEditing(false);
   }
@@ -49,43 +46,48 @@ export function FieldCard({ field, readOnly }: Props) {
     setEditing(false);
   }
 
-  // ——— وضع التعديل ———
+  function duplicateField() {
+    addField({
+      ...field,
+      id        : uuid(),
+      arabicName: field.arabicName + ' (نسخة)',
+      jsKey     : field.jsKey + '_copy',
+      isAuto    : false,
+    });
+  }
+
+  /* ——— وضع التعديل ——— */
   if (editing) {
     return (
       <div style={{
-        background  : '#fff',
-        border      : `2px solid ${field.isAuto ? '#FF6D5A' : '#1565C0'}`,
-        borderRadius: 12,
-        padding     : '18px',
-        boxShadow   : `0 4px 16px ${field.isAuto ? 'rgba(255,109,90,.12)' : 'rgba(21,101,192,.12)'}`,
+        background: '#fff', border: `2px solid ${accentHex}`,
+        borderRadius: 12, padding: '20px',
+        boxShadow: `0 4px 20px ${isAuto ? 'rgba(255,109,90,.15)' : 'rgba(21,101,192,.12)'}`,
         marginBottom: 10,
       }}>
-        {field.isAuto && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 6,
-            marginBottom: 12, fontSize: 12, color: '#FF6D5A', fontWeight: 700,
-          }}>
-            🔒 حقل تلقائي — يمكنك تعديل الاسم العربي والخيارات فقط
+        {isAuto && (
+          <div style={{ fontSize: 12, color: '#FF6D5A', fontWeight: 700, marginBottom: 12 }}>
+            🔒 حقل تلقائي — يمكن تعديل الاسم والوصف والخيارات فقط
           </div>
         )}
 
+        {/* الاسم + النوع */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
           <div>
-            <label style={labelSt}>اسم الحقل (عربي)</label>
+            <label style={lbl}>اسم الحقل (عربي)</label>
             <input
               value={draft.arabicName}
               onChange={e => setDraft(d => ({ ...d, arabicName: e.target.value }))}
-              style={inputSt}
-              autoFocus
+              style={inp} autoFocus
             />
           </div>
           <div>
-            <label style={labelSt}>نوع الحقل</label>
+            <label style={lbl}>نوع الحقل</label>
             <select
               value={draft.type}
-              disabled={field.isAuto}   // نوع الحقل التلقائي لا يتغيّر
-              onChange={e => setDraft(d => ({ ...d, type: e.target.value as FormField['type'] }))}
-              style={{ ...inputSt, opacity: field.isAuto ? 0.6 : 1 }}
+              disabled={isAuto}
+              onChange={e => setDraft(d => ({ ...d, type: e.target.value as FormField['type'], options: [] }))}
+              style={{ ...inp, opacity: isAuto ? 0.6 : 1 }}
             >
               {ALL_FIELD_TYPES.map(t => (
                 <option key={t} value={t}>
@@ -96,46 +98,52 @@ export function FieldCard({ field, readOnly }: Props) {
           </div>
         </div>
 
-        {/* placeholder — للحقول غير التلقائية فقط */}
-        {!field.isAuto && (
+        {/* نص توضيحي (placeholder) */}
+        {!isAuto && (
           <div style={{ marginBottom: 12 }}>
-            <label style={labelSt}>نص توضيحي (placeholder)</label>
+            <label style={lbl}>نص توضيحي (placeholder)</label>
             <input
               value={draft.placeholder}
               onChange={e => setDraft(d => ({ ...d, placeholder: e.target.value }))}
-              style={inputSt}
+              style={inp}
               placeholder={`مثال: أدخل ${draft.arabicName} هنا...`}
             />
           </div>
         )}
 
-        {/* خيارات القائمة */}
-        {draft.type === 'select' && (
+        {/* وصف / تلميح */}
+        <div style={{ marginBottom: 12 }}>
+          <label style={lbl}>
+            وصف مساعد{' '}
+            <span style={{ fontWeight: 400, color: '#8888AA' }}>(يظهر تحت الحقل في النموذج)</span>
+          </label>
+          <input
+            value={draft.description}
+            onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
+            style={inp}
+            placeholder="مثال: الرجاء إدخال رقم هاتف صالح بصيغة 05xxxxxxxx"
+          />
+        </div>
+
+        {/* خيارات القائمة / الراديو / المتعدد */}
+        {TYPES_WITH_OPTIONS.includes(draft.type) && (
           <div style={{ marginBottom: 12 }}>
-            <label style={labelSt}>
-              خيارات القائمة{' '}
-              <span style={{ fontWeight: 400, color: '#8888AA' }}>(سطر لكل خيار — اضغط Enter للسطر التالي)</span>
+            <label style={lbl}>
+              الخيارات{' '}
+              <span style={{ fontWeight: 400, color: '#8888AA' }}>(سطر لكل خيار)</span>
             </label>
             <textarea
               value={optionsText}
               onChange={e => setOptionsText(e.target.value)}
-              style={{
-                ...inputSt,
-                height    : 110,
-                resize    : 'vertical',
-                lineHeight: '1.8',
-                whiteSpace: 'pre-wrap',
-              }}
+              style={{ ...inp, height: 110, resize: 'vertical', lineHeight: '1.9' }}
               placeholder={'خيار 1\nخيار 2\nخيار 3'}
             />
-            {/* معاينة الخيارات */}
             {optionsText.split('\n').filter(s => s.trim()).length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
                 {optionsText.split('\n').filter(s => s.trim()).map((opt, i) => (
                   <span key={i} style={{
                     background: '#E3F2FD', borderRadius: 20,
-                    padding: '2px 10px', fontSize: 12, color: '#1565C0',
-                    border: '1px solid #90CAF9',
+                    padding: '2px 10px', fontSize: 12, color: '#1565C0', border: '1px solid #90CAF9',
                   }}>
                     {opt.trim()}
                   </span>
@@ -145,84 +153,119 @@ export function FieldCard({ field, readOnly }: Props) {
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 12 }}>
-          {!field.isAuto && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>
+        {/* rating: عدد النجوم */}
+        {draft.type === 'rating' && (
+          <div style={{ marginBottom: 12 }}>
+            <label style={lbl}>عدد النجوم (الحد الأقصى)</label>
+            <select
+              value={draft.maxRating || 5}
+              onChange={e => setDraft(d => ({ ...d, maxRating: +e.target.value }))}
+              style={{ ...inp, width: 100 }}
+            >
+              {[3, 4, 5, 7, 10].map(n => (
+                <option key={n} value={n}>{n} نجوم</option>
+              ))}
+            </select>
+            <span style={{ marginRight: 10, fontSize: 20 }}>
+              {'⭐'.repeat(draft.maxRating || 5)}
+            </span>
+          </div>
+        )}
+
+        {/* min/max للأرقام والتواريخ والوقت */}
+        {TYPES_WITH_RANGE.includes(draft.type) && draft.type !== 'rating' && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+            <div>
+              <label style={lbl}>الحد الأدنى</label>
               <input
-                type="checkbox"
-                checked={draft.required}
+                value={draft.minValue || ''}
+                onChange={e => setDraft(d => ({ ...d, minValue: e.target.value }))}
+                style={inp}
+                type={draft.type === 'number' ? 'number' : draft.type}
+              />
+            </div>
+            <div>
+              <label style={lbl}>الحد الأقصى</label>
+              <input
+                value={draft.maxValue || ''}
+                onChange={e => setDraft(d => ({ ...d, maxValue: e.target.value }))}
+                style={inp}
+                type={draft.type === 'number' ? 'number' : draft.type}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* إلزامي + مخفي */}
+        <div style={{ display: 'flex', gap: 20, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
+          {!isAuto && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>
+              <input
+                type="checkbox" checked={draft.required}
                 onChange={e => setDraft(d => ({ ...d, required: e.target.checked }))}
                 style={{ width: 16, height: 16 }}
               />
-              حقل إلزامي
+              إلزامي
             </label>
           )}
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>
             <input
-              type="checkbox"
-              checked={draft.hidden}
+              type="checkbox" checked={draft.hidden}
               onChange={e => setDraft(d => ({ ...d, hidden: e.target.checked }))}
               style={{ width: 16, height: 16 }}
             />
-            {field.isAuto ? 'مخفي في النموذج (تلقائي)' : 'مخفي (يُرسَل فارغاً)'}
+            {isAuto ? 'مخفي في النموذج (تلقائي)' : 'مخفي (لا يظهر للمستخدم)'}
           </label>
         </div>
 
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={saveEdit} style={{
-            background: field.isAuto ? '#FF6D5A' : '#1565C0', color: '#fff',
-            border: 'none', borderRadius: 7, padding: '9px 20px',
+            background: accentHex, color: '#fff', border: 'none',
+            borderRadius: 7, padding: '9px 22px',
             fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer',
-          }}>
-            ✓ حفظ
-          </button>
+          }}>✓ حفظ</button>
           <button onClick={cancelEdit} style={{
             background: '#F4F6FB', color: '#555577',
-            border: '1px solid #DDE3EF', borderRadius: 7, padding: '9px 20px',
+            border: '1px solid #DDE3EF', borderRadius: 7, padding: '9px 18px',
             fontFamily: 'inherit', fontSize: 14, cursor: 'pointer',
-          }}>
-            إلغاء
-          </button>
+          }}>إلغاء</button>
         </div>
       </div>
     );
   }
 
-  // ——— وضع العرض ———
+  /* ——— وضع العرض ——— */
   return (
     <div
       ref={setNodeRef}
       style={{
-        ...dragStyle,
-        background  : field.isAuto ? '#FFF8F7' : field.hidden ? '#F4F6FB' : '#fff',
-        border      : `1.5px solid ${field.isAuto ? '#FFCDC9' : field.hidden ? '#DDE3EF' : '#E8EEFF'}`,
+        transform : CSS.Transform.toString(transform),
+        transition,
+        opacity   : isDragging ? 0.45 : 1,
+        background: isAuto ? '#FFF8F7' : field.hidden ? '#F7F7FB' : '#fff',
+        border    : `1.5px solid ${isAuto ? '#FFCDC9' : field.hidden ? '#DDE3EF' : '#E8EEFF'}`,
         borderRadius: 10,
-        padding     : '11px 14px',
-        display     : 'flex',
-        alignItems  : 'center',
-        gap         : 10,
+        padding   : '11px 14px',
+        display   : 'flex', alignItems: 'center', gap: 10,
         marginBottom: 8,
-        opacity     : field.hidden && !field.isAuto ? 0.6 : 1,
       }}
     >
       {/* مقبض السحب */}
       <button
-        {...(field.isAuto ? {} : listeners)}
-        {...(field.isAuto ? {} : attributes)}
+        {...(isAuto ? {} : listeners)}
+        {...(isAuto ? {} : attributes)}
         style={{
           background: 'none', border: 'none',
-          cursor    : field.isAuto ? 'default' : 'grab',
-          color     : field.isAuto ? '#FFCDC9' : '#8888AA',
-          fontSize  : 18, lineHeight: 1, padding: 2,
-          touchAction: 'none',
+          cursor    : isAuto ? 'default' : 'grab',
+          color     : isAuto ? '#FFCDC9' : '#AAAACC',
+          fontSize  : 18, padding: 2, touchAction: 'none',
         }}
-        title={field.isAuto ? 'الحقول التلقائية لها ترتيب ثابت' : 'اسحب لإعادة الترتيب'}
+        title={isAuto ? 'ترتيب ثابت' : 'اسحب لإعادة الترتيب'}
       >
-        {field.isAuto ? '🔒' : '⠿'}
+        {isAuto ? '🔒' : '⠿'}
       </button>
 
-      <span style={{ fontSize: 18 }}>{FIELD_TYPE_ICONS[field.type]}</span>
+      <span style={{ fontSize: 20 }}>{FIELD_TYPE_ICONS[field.type]}</span>
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{
@@ -230,35 +273,35 @@ export function FieldCard({ field, readOnly }: Props) {
           display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
         }}>
           {field.arabicName}
-          {field.isAuto && (
+          {isAuto && (
             <span style={{
-              fontSize: 10, fontWeight: 700, padding: '1px 7px',
-              borderRadius: 20, background: '#FFF0EE',
-              color: '#FF6D5A', border: '1px solid #FFCDC9',
-            }}>
-              n8n تلقائي
-            </span>
+              fontSize: 10, fontWeight: 800, padding: '1px 8px', borderRadius: 20,
+              background: '#FFF0EE', color: '#FF6D5A', border: '1px solid #FFCDC9',
+            }}>n8n تلقائي</span>
           )}
-          {field.hidden && !field.isAuto && (
+          {field.hidden && !isAuto && (
             <span style={{ fontSize: 11, color: '#8888AA', fontWeight: 400 }}>(مخفي)</span>
           )}
         </div>
-        <div style={{ fontSize: 12, color: '#8888AA', marginTop: 1 }}>
+        <div style={{ fontSize: 12, color: '#8888AA', marginTop: 2 }}>
           {FIELD_TYPE_LABELS[field.type]}
-          {field.options.length > 0 && ` — ${field.options.length} خيار: ${field.options.slice(0, 3).join('، ')}${field.options.length > 3 ? '...' : ''}`}
-          {field.isAuto && field.excelCol && (
-            <span style={{ marginRight: 8, color: '#FF6D5A', fontWeight: 700 }}>
-              عمود {field.excelCol}
-            </span>
+          {field.type === 'rating' && ` — ${field.maxRating || 5} نجوم`}
+          {TYPES_WITH_OPTIONS.includes(field.type) && field.options.length > 0 &&
+            ` — ${field.options.length} خيار: ${field.options.slice(0, 3).join('، ')}${field.options.length > 3 ? '...' : ''}`
+          }
+          {field.description && (
+            <span style={{ marginRight: 6, color: '#AAAACC' }}>· {field.description.slice(0, 30)}{field.description.length > 30 ? '...' : ''}</span>
+          )}
+          {isAuto && field.excelCol && (
+            <span style={{ marginRight: 8, color: '#FF6D5A', fontWeight: 700 }}>عمود {field.excelCol}</span>
           )}
         </div>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-        {!field.isAuto && (
+        {!isAuto && (
           <span style={{
-            fontSize: 11, fontWeight: 700, padding: '2px 8px',
-            borderRadius: 20,
+            fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
             background: field.required ? '#E8F5E9' : '#F4F6FB',
             color     : field.required ? '#2E7D32' : '#8888AA',
             border    : `1px solid ${field.required ? '#A5D6A7' : '#DDE3EF'}`,
@@ -267,46 +310,47 @@ export function FieldCard({ field, readOnly }: Props) {
           </span>
         )}
 
+        {/* نسخ */}
+        {!isAuto && (
+          <button
+            onClick={duplicateField}
+            title="نسخ الحقل"
+            style={{
+              background: '#F4F6FB', border: '1px solid #DDE3EF', borderRadius: 6,
+              color: '#555577', padding: '5px 9px', fontSize: 13, cursor: 'pointer',
+            }}
+          >⧉</button>
+        )}
+
+        {/* تعديل */}
         <button
           onClick={openEdit}
           style={{
-            background  : field.isAuto ? '#FFF0EE' : '#E3F2FD',
-            border      : 'none', borderRadius: 6,
-            color       : field.isAuto ? '#FF6D5A' : '#1565C0',
-            padding     : '5px 12px',
-            fontSize    : 13, fontWeight: 600, cursor: 'pointer',
-            fontFamily  : 'inherit',
+            background : isAuto ? '#FFF0EE' : '#E3F2FD', border: 'none', borderRadius: 6,
+            color      : accentHex, padding: '5px 12px',
+            fontSize   : 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
           }}
-        >
-          تعديل
-        </button>
+        >تعديل</button>
 
-        {!readOnly && !field.isAuto && (
+        {/* حذف */}
+        {!readOnly && !isAuto && (
           <button
-            onClick={() => {
-              if (confirm(`حذف حقل "${field.arabicName}"؟`)) removeField(field.id);
-            }}
+            onClick={() => { if (confirm(`حذف حقل "${field.arabicName}"؟`)) removeField(field.id); }}
             style={{
               background: '#FFEBEE', border: 'none', borderRadius: 6,
-              color: '#C62828', padding: '5px 10px',
-              fontSize: 13, cursor: 'pointer',
+              color: '#C62828', padding: '5px 10px', fontSize: 13, cursor: 'pointer',
             }}
-          >
-            ✕
-          </button>
+          >✕</button>
         )}
       </div>
     </div>
   );
 }
 
-const labelSt: React.CSSProperties = {
+const lbl: React.CSSProperties = {
   display: 'block', fontSize: 12, fontWeight: 700, color: '#555577', marginBottom: 4,
 };
-
-const inputSt: React.CSSProperties = {
-  width: '100%', padding: '8px 12px',
-  border: '1.5px solid #DDE3EF', borderRadius: 7,
-  fontFamily: 'inherit', fontSize: 14, outline: 'none',
-  transition: 'border-color .2s',
+const inp: React.CSSProperties = {
+  width: '100%', padding: '8px 12px', border: '1.5px solid #DDE3EF', borderRadius: 7,
+  fontFamily: 'inherit', fontSize: 14, outline: 'none', transition: 'border-color .2s',
 };

@@ -17,16 +17,17 @@ const makeField = (
   options: string[] = [],
   step = 1,
 ): FormField => ({
-  id        : uuid(),
+  id         : uuid(),
   arabicName,
   jsKey,
-  excelCol  : '',
+  excelCol   : '',
   type,
   placeholder: '',
+  description: '',
   required,
-  hidden    : false,
+  hidden     : false,
   options,
-  validation: required ? ['required'] : [],
+  validation : required ? ['required'] : [],
   step,
 });
 

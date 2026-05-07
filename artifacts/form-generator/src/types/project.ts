@@ -1,6 +1,13 @@
 export type FieldType =
-  | 'text' | 'tel' | 'email' | 'number'
-  | 'date' | 'textarea' | 'select' | 'checkbox';
+  | 'text' | 'tel' | 'email' | 'number' | 'url'
+  | 'date' | 'time' | 'textarea'
+  | 'select' | 'radio' | 'checkbox' | 'multiselect' | 'rating';
+
+export interface ValidationRule {
+  type   : 'required' | 'min' | 'max' | 'minLength' | 'maxLength' | 'pattern';
+  value ?: string | number;
+  message: string;
+}
 
 export interface FormField {
   id          : string;
@@ -9,13 +16,17 @@ export interface FormField {
   excelCol    : string;
   type        : FieldType;
   placeholder : string;
+  description : string;        // نص مساعد يظهر تحت الحقل
   required    : boolean;
   hidden      : boolean;
   options     : string[];
   validation  : string[];
   step        : number;
-  isAuto      ?: boolean;  // حقل تلقائي يُضاف بواسطة n8n
-  autoPosition?: 'prefix' | 'suffix'; // prefix = أول الأعمدة، suffix = آخرها
+  minValue   ?: string;        // للأرقام والتواريخ والوقت
+  maxValue   ?: string;
+  maxRating  ?: number;        // لحقل التقييم (افتراضي 5)
+  isAuto     ?: boolean;
+  autoPosition?: 'prefix' | 'suffix';
 }
 
 export interface WizardStep {

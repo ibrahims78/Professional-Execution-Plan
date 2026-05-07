@@ -11,6 +11,7 @@ import { useUiStore } from '../../store/uiStore';
 import { FieldCard } from './FieldCard';
 import { v4 as uuid } from 'uuid';
 import type { FormField } from '../../types/project';
+import { FIELD_TYPE_ICONS, FIELD_TYPE_LABELS, ALL_FIELD_TYPES, TYPES_WITH_OPTIONS } from '../../constants/fieldTypes';
 
 export function EditorScreen() {
   const config       = useProjectStore(s => s.config);
@@ -55,17 +56,19 @@ export function EditorScreen() {
     if (!newField.arabicName?.trim()) return;
     const options = newOptionsText.split('\n').map(s => s.trim()).filter(Boolean);
     addField({
-      id         : uuid(),
-      arabicName : newField.arabicName.trim(),
-      jsKey      : newField.arabicName.trim().replace(/\s+/g, '_').slice(0, 20),
-      excelCol   : '',
-      type       : (newField.type || 'text') as FormField['type'],
-      placeholder: '',
-      required   : newField.required ?? true,
-      hidden     : false,
+      id          : uuid(),
+      arabicName  : newField.arabicName.trim(),
+      jsKey       : newField.arabicName.trim().replace(/\s+/g, '_').slice(0, 20),
+      excelCol    : '',
+      type        : (newField.type || 'text') as FormField['type'],
+      placeholder : '',
+      description : '',
+      required    : newField.required ?? true,
+      hidden      : false,
       options,
-      validation : newField.required ? ['required'] : [],
-      step       : 1,
+      validation  : newField.required ? ['required'] : [],
+      step        : 1,
+      maxRating   : (newField as FormField).maxRating || 5,
     });
     setNewField({ type: 'text', required: true, arabicName: '', options: [] });
     setNewOptionsText('');
@@ -245,47 +248,45 @@ export function EditorScreen() {
             background: '#F4F6FB', border: '1.5px solid #DDE3EF',
             borderRadius: 10, padding: 16, marginBottom: 16,
           }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, marginBottom: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 10 }}>
               <input
                 value={newField.arabicName}
                 onChange={e => setNewField(d => ({ ...d, arabicName: e.target.value }))}
                 style={inputSt}
                 placeholder="اسم الحقل (عربي)"
                 autoFocus
-                onKeyDown={e => e.key === 'Enter' && !newField.arabicName?.includes('select') && handleAddField()}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !TYPES_WITH_OPTIONS.includes(newField.type as FormField['type'])) handleAddField();
+                }}
               />
               <select
                 value={newField.type}
                 onChange={e => {
-                  setNewField(d => ({ ...d, type: e.target.value as FormField['type'] }));
-                  if (e.target.value !== 'select') setNewOptionsText('');
+                  const t = e.target.value as FormField['type'];
+                  setNewField(d => ({ ...d, type: t }));
+                  if (!TYPES_WITH_OPTIONS.includes(t)) setNewOptionsText('');
                 }}
-                style={{ ...inputSt, width: 145 }}
+                style={inputSt}
               >
-                <option value="text">📝 نص</option>
-                <option value="tel">📱 هاتف</option>
-                <option value="email">📧 بريد</option>
-                <option value="number">🔢 رقم</option>
-                <option value="date">📅 تاريخ</option>
-                <option value="textarea">📄 نص طويل</option>
-                <option value="select">📋 قائمة</option>
-                <option value="checkbox">☑️ خانة</option>
+                {ALL_FIELD_TYPES.map(t => (
+                  <option key={t} value={t}>
+                    {FIELD_TYPE_ICONS[t]} {FIELD_TYPE_LABELS[t]}
+                  </option>
+                ))}
               </select>
             </div>
 
-            {newField.type === 'select' && (
+            {/* خيارات للقائمة / الراديو / المتعدد */}
+            {TYPES_WITH_OPTIONS.includes(newField.type as FormField['type']) && (
               <div style={{ marginBottom: 10 }}>
                 <label style={{ ...labelSt, marginBottom: 6 }}>
-                  خيارات القائمة{' '}
+                  الخيارات{' '}
                   <span style={{ fontWeight: 400, color: '#8888AA' }}>(اضغط Enter للسطر التالي)</span>
                 </label>
                 <textarea
                   value={newOptionsText}
                   onChange={e => setNewOptionsText(e.target.value)}
-                  style={{
-                    ...inputSt, height: 100, resize: 'vertical',
-                    lineHeight: '1.8', whiteSpace: 'pre-wrap',
-                  }}
+                  style={{ ...inputSt, height: 100, resize: 'vertical', lineHeight: '1.8' }}
                   placeholder={'خيار 1\nخيار 2\nخيار 3'}
                 />
                 {newOptionsText.split('\n').filter(s => s.trim()).length > 0 && (
@@ -301,6 +302,21 @@ export function EditorScreen() {
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* عدد النجوم للتقييم */}
+            {newField.type === 'rating' && (
+              <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
+                <label style={labelSt}>عدد النجوم:</label>
+                <select
+                  value={(newField as FormField).maxRating || 5}
+                  onChange={e => setNewField(d => ({ ...d, maxRating: +e.target.value }))}
+                  style={{ ...inputSt, width: 90 }}
+                >
+                  {[3, 4, 5, 7, 10].map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <span style={{ fontSize: 18 }}>{'⭐'.repeat((newField as FormField).maxRating || 5)}</span>
               </div>
             )}
 

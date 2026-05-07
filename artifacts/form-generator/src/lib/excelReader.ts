@@ -73,6 +73,7 @@ export async function readExcelFile(file: File): Promise<ExcelReadResult> {
       excelCol   : XLSX.utils.encode_col(col),
       type       : guessFieldType(arabicName, samples),
       placeholder: '',
+      description: '',
       required   : true,
       hidden     : false,
       options    : [],
