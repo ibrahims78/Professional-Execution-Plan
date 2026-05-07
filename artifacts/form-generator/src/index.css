@@ -1,0 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  direction: rtl;
+  font-size: 15px;
+}
+
+body {
+  font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+  background: #F4F6FB;
+  color: #1A1A2E;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+button, input, select, textarea {
+  font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track { background: #F4F6FB; }
+::-webkit-scrollbar-thumb { background: #DDE3EF; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #B0BCD0; }
+
+* { scrollbar-width: thin; scrollbar-color: #DDE3EF #F4F6FB; }
